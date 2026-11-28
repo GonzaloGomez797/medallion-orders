@@ -24,6 +24,7 @@ class MedallionTest(unittest.TestCase):
         self.assertEqual(original["silver_orders"], 10)
         self.assertEqual(original["invalid_rows"], 2)
         self.assertEqual(original["superseded_rows"], 1)
+        self.assertEqual(original["contract_version"], 2)
         with duckdb.connect(str(self.output), read_only=True) as db:
             self.assertEqual(
                 db.execute("SELECT channel, amount_pen FROM silver.orders WHERE order_id=1001").fetchone(),
@@ -48,6 +49,35 @@ class MedallionTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Tasa de filas inválidas"):
             run(broken, self.output)
         self.assertEqual(sha256(self.output.read_bytes()).digest(), before)
+
+    def test_gold_average_handles_rounding_and_days_without_deliveries(self):
+        run(SOURCE, self.output)
+        with duckdb.connect(str(self.output), read_only=True) as db:
+            rows = db.execute(
+                """
+                SELECT order_date, channel, average_delivered_order_value_pen
+                FROM gold.daily_sales ORDER BY order_date, channel
+                """
+            ).fetchall()
+        self.assertEqual([row[2] for row in rows], [
+            Decimal("75.50"), Decimal("100.00"), Decimal("15.01"),
+            Decimal("50.00"), Decimal("24.99"), None,
+        ])
+
+    def test_a_wrong_average_fails_the_quality_gate(self):
+        staging = self.root / "staging.duckdb"
+        ingest(SOURCE, staging)
+        transform(staging, "silver")
+        transform(staging, "gold")
+        with duckdb.connect(str(staging)) as db:
+            db.execute(
+                """
+                UPDATE gold.daily_sales SET average_delivered_order_value_pen = 9.99
+                WHERE order_date = DATE '2025-02-01' AND channel = 'web'
+                """
+            )
+        with self.assertRaisesRegex(ValueError, "no concilian"):
+            validate(staging)
 
     def test_contract_drift_aborts_publication(self):
         staging = self.root / "staging.duckdb"

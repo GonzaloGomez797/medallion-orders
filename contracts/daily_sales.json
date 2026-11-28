@@ -1,12 +1,13 @@
 {
   "table": "gold.daily_sales",
-  "version": 1,
+  "version": 2,
   "grain": ["order_date", "channel"],
   "columns": {
     "order_date": "DATE",
     "channel": "VARCHAR",
     "orders": "BIGINT",
     "delivered_orders": "BIGINT",
-    "delivered_revenue_pen": "DECIMAL(18,2)"
+    "delivered_revenue_pen": "DECIMAL(18,2)",
+    "average_delivered_order_value_pen": "DECIMAL(18,2)"
   }
 }

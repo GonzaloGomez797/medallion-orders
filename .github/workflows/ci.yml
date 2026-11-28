@@ -52,4 +52,5 @@ jobs:
           with duckdb.connect(str(output), read_only=True) as db:
               assert db.execute("SELECT SUM(delivered_revenue_pen) FROM gold.daily_sales").fetchone() == (Decimal("380.50"),)
               assert db.execute("SELECT bronze_rows, silver_orders, invalid_rows, superseded_rows FROM ops.pipeline_audit").fetchone() == (13, 10, 2, 1)
+              assert db.execute("SELECT contract_version FROM ops.pipeline_audit").fetchone() == (2,)
           PY
