@@ -21,11 +21,11 @@ jobs:
     runs-on: ubuntu-latest
     env:
       AIRFLOW_VERSION: "3.1.8"
-      AIRFLOW_HOME: ${{ runner.temp }}/airflow
+      AIRFLOW_HOME: ${{ github.workspace }}/.airflow
       AIRFLOW__CORE__DAGS_FOLDER: ${{ github.workspace }}/dags
       AIRFLOW__CORE__LOAD_EXAMPLES: "false"
       PYTHONPATH: ${{ github.workspace }}
-      MEDALLION_OUTPUT: ${{ runner.temp }}/medallion/orders.duckdb
+      MEDALLION_OUTPUT: ${{ github.workspace }}/.data/orders.duckdb
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
