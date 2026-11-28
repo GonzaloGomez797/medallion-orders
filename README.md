@@ -21,10 +21,10 @@ flowchart LR
 | Bronze | `bronze.orders_raw` | Valores originales como texto y posición en el CSV. |
 | Silver | `silver.orders` | Tipos, reglas de negocio y última versión válida por pedido. |
 | Silver | `silver.rejected_orders` | Filas inválidas y versiones reemplazadas con motivo. |
-| Gold | `gold.daily_sales` | Pedidos, pedidos entregados e ingresos entregados por fecha y canal. |
+| Gold | `gold.daily_sales` | Pedidos, pedidos entregados, ingresos entregados y ticket promedio por fecha y canal. |
 | Auditoría | `ops.pipeline_audit` | Huella del CSV, versión del contrato y conteos conciliados. |
 
-El lote de ejemplo contiene **13 filas**. Silver conserva **10 pedidos válidos**, registra **2 filas inválidas** y descarta **1 versión reemplazada**. Gold suma **S/ 380.50** de pedidos entregados. Las ventas del canal web del 1 de febrero son **S/ 200.00** sobre **2 pedidos entregados**.
+El lote de ejemplo contiene **13 filas**. Silver conserva **10 pedidos válidos**, registra **2 filas inválidas** y descarta **1 versión reemplazada**. Gold suma **S/ 380.50** de pedidos entregados. Las ventas del canal web del 1 de febrero son **S/ 200.00** sobre **2 pedidos entregados**, con un ticket promedio de **S/ 100.00**.
 
 ## Ejecutar el pipeline
 
@@ -66,5 +66,7 @@ La publicación reemplaza el archivo de destino solo después de comprobar los c
 ## Revisar cambios a las tablas
 
 El SQL de transformación vive en `sql/` y el contrato de Gold en `contracts/daily_sales.json`. Cada cambio de esquema se revisa junto con su contrato y las pruebas del cálculo. GitHub Actions ejecuta las pruebas de DuckDB y una corrida del DAG en cada push y pull request.
+
+**Contrato v2**. Se añadió `average_delivered_order_value_pen` como `DECIMAL(18,2)`. El cálculo toma solo pedidos entregados y devuelve `NULL` si el día y canal no tienen entregas. El cambio conserva las columnas anteriores y el grano por día y canal.
 
 El ejemplo procesa una instantánea completa en cada ejecución. Es una demo reproducible de un nodo con datos sintéticos.

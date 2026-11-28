@@ -82,7 +82,10 @@ def validate(staging: Path) -> dict:
                     channel,
                     COUNT(*) AS orders,
                     COUNT(*) FILTER (WHERE status = 'delivered') AS delivered_orders,
-                    COALESCE(SUM(amount_pen) FILTER (WHERE status = 'delivered'), 0) AS revenue
+                    COALESCE(SUM(amount_pen) FILTER (WHERE status = 'delivered'), 0) AS revenue,
+                    ROUND(SUM(amount_pen) FILTER (WHERE status = 'delivered')
+                        / NULLIF(COUNT(*) FILTER (WHERE status = 'delivered'), 0), 2)::DECIMAL(18, 2)
+                        AS average_order_value
                 FROM silver.orders
                 GROUP BY ALL
             )
@@ -91,6 +94,7 @@ def validate(staging: Path) -> dict:
             WHERE expected.orders IS DISTINCT FROM gold.orders
                OR expected.delivered_orders IS DISTINCT FROM gold.delivered_orders
                OR expected.revenue IS DISTINCT FROM gold.delivered_revenue_pen
+               OR expected.average_order_value IS DISTINCT FROM gold.average_delivered_order_value_pen
             """
         ).fetchone()[0]
         if mismatches:

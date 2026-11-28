@@ -21,11 +21,11 @@ jobs:
     runs-on: ubuntu-latest
     env:
       AIRFLOW_VERSION: "3.1.8"
-      AIRFLOW_HOME: ${{ runner.temp }}/airflow
+      AIRFLOW_HOME: ${{ github.workspace }}/.airflow
       AIRFLOW__CORE__DAGS_FOLDER: ${{ github.workspace }}/dags
       AIRFLOW__CORE__LOAD_EXAMPLES: "false"
       PYTHONPATH: ${{ github.workspace }}
-      MEDALLION_OUTPUT: ${{ runner.temp }}/medallion/orders.duckdb
+      MEDALLION_OUTPUT: ${{ github.workspace }}/.data/orders.duckdb
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -52,4 +52,5 @@ jobs:
           with duckdb.connect(str(output), read_only=True) as db:
               assert db.execute("SELECT SUM(delivered_revenue_pen) FROM gold.daily_sales").fetchone() == (Decimal("380.50"),)
               assert db.execute("SELECT bronze_rows, silver_orders, invalid_rows, superseded_rows FROM ops.pipeline_audit").fetchone() == (13, 10, 2, 1)
+              assert db.execute("SELECT contract_version FROM ops.pipeline_audit").fetchone() == (2,)
           PY
