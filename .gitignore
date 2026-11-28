@@ -1,0 +1,4 @@
+.airflow/
+.data/
+.venv/
+__pycache__/

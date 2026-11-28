@@ -1,0 +1,55 @@
+name: Medallion checks
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  warehouse:
+    name: DuckDB warehouse
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest -v
+  airflow:
+    name: Airflow DAG
+    runs-on: ubuntu-latest
+    env:
+      AIRFLOW_VERSION: "3.1.8"
+      AIRFLOW_HOME: ${{ runner.temp }}/airflow
+      AIRFLOW__CORE__DAGS_FOLDER: ${{ github.workspace }}/dags
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      PYTHONPATH: ${{ github.workspace }}
+      MEDALLION_OUTPUT: ${{ runner.temp }}/medallion/orders.duckdb
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Airflow and DuckDB
+        run: |
+          python -m pip install "apache-airflow==${AIRFLOW_VERSION}" \
+            --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-${AIRFLOW_VERSION}/constraints-3.12.txt"
+          python -m pip install -r requirements.txt
+      - run: airflow db migrate
+      - run: airflow dags test medallion_orders 2025-02-03T00:00:00+00:00
+      - name: Verify the published snapshot
+        run: |
+          python - <<'PY'
+          import os
+          from decimal import Decimal
+          from pathlib import Path
+
+          import duckdb
+
+          output = Path(os.environ["MEDALLION_OUTPUT"])
+          assert output.is_file(), "The DAG did not publish a snapshot"
+          with duckdb.connect(str(output), read_only=True) as db:
+              assert db.execute("SELECT SUM(delivered_revenue_pen) FROM gold.daily_sales").fetchone() == (Decimal("380.50"),)
+              assert db.execute("SELECT bronze_rows, silver_orders, invalid_rows, superseded_rows FROM ops.pipeline_audit").fetchone() == (13, 10, 2, 1)
+          PY
